@@ -100,7 +100,7 @@ export class World {
     for (const g of this.level.gates) g.closed = g.initial;
     if (this.midDefeated) this.gate('midOut').closed = false;
     for (const s of this.level.spawns) {
-      if (isEnemy(s.type)) this.enemies.push(createEnemy(s));
+      if (isEnemy(s.type)) { if (!this.nearRestart(s, cp)) this.enemies.push(createEnemy(s)); }
       else if (s.type === 'midboss') { if (!this.midDefeated) this.enemies.push(new MidBoss(s, this)); }
       else if (s.type === 'boss') this.enemies.push(new FinalBoss(s, this));
       else if (s.type === 'mover') this.movers.push({ ...s, h: 10, x0: s.x, y0: s.y, vx: 0, vy: 0 });
@@ -109,8 +109,15 @@ export class World {
     }
     this.updateMovers();
     this.player = new Player(this, cp.x, cp.y);
-    this.player.inv = 60;
+    this.player.inv = 120;
     this.emit('spawn', this.player.cx, this.player.cy);
+  }
+
+  /** 再開した直後に襲われないよう、復帰地点の近くと通り過ぎた側の敵は出さない */
+  nearRestart(s, cp) {
+    if (this.checkpoint === 0) return false;
+    const dx = (s.x - cp.x) / TILE;
+    return dx > -24 && dx < 14 && Math.abs(s.y - cp.y) < 10 * TILE;
   }
 
   addItem(type, x, y, temp, id) {
@@ -151,6 +158,9 @@ export class World {
     this.introTime = 0;
     this.introKind = kind;
     this.shots = [];
+    this.bullets = [];
+    // 追ってきた雑魚敵は、扉の外に残さず退場させる
+    this.enemies = this.enemies.filter((e) => e.boss || e.x > this.arena.x1);
     this.emit('bossIntro', boss.cx, boss.cy, { kind });
   }
 
@@ -319,11 +329,25 @@ export class World {
       }
       if (!e.active) continue;
       e.update(this);
+      if (!e.boss) this.keepOutOfArena(e);
       if (e.y > this.level.height * TILE) e.dead = true;
       const harmless = e.boss && (e.mode === 'dying' || e.mode === 'intro');
       if (!e.dead && !harmless && overlap(contactBox(e), p)) p.damage(this, e.dmg, e.cx);
     }
     this.enemies = this.enemies.filter((e) => !e.dead);
+  }
+
+  /** 雑魚敵はボス部屋の扉より中へ入れない(飛ぶ敵も含む) */
+  keepOutOfArena(e) {
+    for (const a of Object.values(ARENA)) {
+      const x0 = a.x0 - TILE;
+      const x1 = a.x1 + TILE;
+      if (e.x + e.w <= x0 || e.x >= x1 || Math.abs(e.cy - a.floor) > 16 * TILE) continue;
+      const left = e.cx < (x0 + x1) / 2;
+      e.x = left ? x0 - e.w : x1;
+      e.vx = 0;
+      if (e.type === 'walker') e.face = left ? -1 : 1;
+    }
   }
 
   hitsWall(b) {

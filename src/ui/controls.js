@@ -11,7 +11,7 @@ export class Controls {
     this.pad = pad;
     this.active = active;
     this.keys = new Map(); // 押しているキー → 操作
-    this.fingers = new Map(); // 触れている指 → 操作
+    this.fingers = new Map(); // 触れている指 → { move, on: 押している操作 }
     this.out = {};
 
     addEventListener('keydown', (e) => {
@@ -31,7 +31,9 @@ export class Controls {
       if (e.type === 'pointerdown' && e.target.setPointerCapture) {
         try { pad.setPointerCapture(e.pointerId); } catch { /* 合成イベントでは捕捉できない */ }
       } else if (!this.fingers.has(e.pointerId)) return;
-      this.fingers.set(e.pointerId, this.hit(e.clientX, e.clientY));
+      const f = this.fingers.get(e.pointerId) ?? { move: this.isMoveSide(e.clientX), on: [] };
+      f.on = f.move ? this.direction(e.clientX) : this.buttons(e.clientX, e.clientY, f.on);
+      this.fingers.set(e.pointerId, f);
       this.sync();
     };
     const up = (e) => { this.fingers.delete(e.pointerId); this.sync(); };
@@ -42,25 +44,38 @@ export class Controls {
     for (const t of ['touchstart', 'touchmove', 'contextmenu', 'dblclick']) pad.addEventListener(t, (e) => e.preventDefault(), { passive: false });
   }
 
-  /** 触れた位置から操作を決める。見た目より広めに反応する */
-  hit(x, y) {
+  isMoveSide(x) {
     const r = this.pad.getBoundingClientRect();
-    if (x < r.left + r.width * 0.46) {
-      const d = this.pad.querySelector('#dpad').getBoundingClientRect();
-      if (y < d.top - 90) return [];
-      return [x < d.left + d.width / 2 ? 'left' : 'right'];
-    }
+    return x < r.left + r.width * 0.46;
+  }
+
+  direction(x) {
+    const d = this.pad.querySelector('#dpad').getBoundingClientRect();
+    return [x < d.left + d.width / 2 ? 'left' : 'right'];
+  }
+
+  /**
+   * 指の位置と、その指がいま押しているボタンから、押すボタンを決める。
+   * ショットは指を離すまで押したまま(溜めながら親指を滑らせて跳べる)。
+   * ジャンプとダッシュは、隣のボタンに深く入るか遠く離れるまで押したまま(少しずれても途切れない)。
+   */
+  buttons(x, y, held) {
     const near = [...this.pad.querySelectorAll('[data-btn]')].map((b) => {
       const q = b.getBoundingClientRect();
       return { id: b.dataset.btn, d: Math.hypot(x - q.left - q.width / 2, y - q.top - q.height / 2) - q.width / 2 };
     }).sort((a, b) => a.d - b.d);
-    if (near[0].d > 34) return [];
-    // 2 つのボタンの境目に触れたら両方押したことにする(片手の親指で同時押しできる)
-    return near.filter((n) => n === near[0] || (n.d < 5 && near[0].d < 5)).map((n) => n.id);
+    const [first] = near;
+    const on = new Set(held.filter((id) => {
+      if (id === 'shot' || id === first.id) return true;
+      return first.d > -12 && near.find((n) => n.id === id).d < 60;
+    }));
+    // 境目に触れたら両方を押したことにする
+    for (const n of near) if (n === first ? n.d < 34 : n.d < 8 && first.d < 8) on.add(n.id);
+    return [...on];
   }
 
   sync() {
-    const on = new Set([...this.keys.values(), ...[...this.fingers.values()].flat()]);
+    const on = new Set([...this.keys.values(), ...[...this.fingers.values()].flatMap((f) => f.on)]);
     if (on.has('left') && on.has('right')) {
       const last = [...this.keys.values()].filter((v) => v === 'left' || v === 'right').at(-1);
       on.delete(last === 'left' ? 'right' : 'left');
