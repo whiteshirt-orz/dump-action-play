@@ -1,0 +1,118 @@
+:root {
+  --ink: #0d1024;
+  --paper: #f3f6fc;
+  --teal: #18b89c;
+  --orange: #ff7b2e;
+  --yellow: #ffd640;
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#app { position: fixed; inset: 0; touch-action: none; }
+#stage { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.portrait #stage { inset: var(--st) 0 auto; height: min(80vw, 56%); }
+
+#corner { padding-left: var(--sl); position: absolute; top: calc(8px + var(--st)); right: calc(8px + var(--sr)); display: flex; gap: 8px; z-index: 5; }
+.portrait #corner { top: 8px; }
+#corner button {
+  width: 44px; height: 44px; padding: 10px; border: 0; border-radius: 12px;
+  background: #0d102499; color: var(--paper); cursor: pointer;
+}
+#corner svg { width: 100%; height: 100%; display: block; }
+
+.note {
+  position: absolute; left: 50%; top: calc(12px + var(--st)); translate: -50% 0; z-index: 2;
+  max-width: min(60%, 520px); padding: 8px 16px; border-radius: 10px;
+  background: #0d1024d9; border: 2px solid var(--yellow);
+  font-weight: 700; font-size: clamp(13px, 3.6cqh, 21px); line-height: 1.5; text-align: center;
+}
+.portrait .note { top: 15%; max-width: 88%; width: max-content; font-size: 13px; }
+.note kbd {
+  display: inline-block; padding: 0 .5em; margin: 0 .1em; border-radius: 5px; font: inherit;
+  background: var(--paper); color: var(--ink);
+}
+#dialog {
+  position: absolute; left: 50%; top: calc(20% + var(--st)); translate: -50% 0; width: min(80%, 620px); z-index: 2;
+  padding: 12px 18px; border-radius: 10px; background: #0d1024e6; border: 2px solid #b98cff;
+}
+#dialog b { color: #d9c8ff; font-size: clamp(12px, 3.2cqh, 17px); }
+#dialog p { margin-top: 2px; font-weight: 700; font-size: clamp(14px, 4.2cqh, 23px); line-height: 1.5; }
+
+/* 画面(タイトル・一時停止・結果) */
+#screen {
+  position: absolute; inset: 0; z-index: 4; display: none; flex-direction: column;
+  padding: 6cqh calc(5cqw + var(--sr)) 6cqh calc(5cqw + var(--sl)); touch-action: manipulation;
+}
+#screen.open { display: flex; }
+#screen.dim { background: #0d1024c4; align-items: center; justify-content: center; text-align: center; gap: 2.6cqh; }
+.title { justify-content: space-between; background: linear-gradient(90deg, #0d1024b8, #0d102400 62%); }
+.title h1 {
+  font-size: clamp(38px, 19cqh, 128px); line-height: .98; font-weight: 900; letter-spacing: -.02em;
+  color: var(--paper); text-shadow: 0 .05em 0 var(--orange), 0 .1em 0 var(--ink); transform: skewX(-7deg); transform-origin: 0 100%;
+}
+.title .lead { margin-top: 2.6cqh; font-weight: 700; font-size: clamp(13px, 4.2cqh, 24px); line-height: 1.6; }
+.menu { display: flex; flex-wrap: wrap; gap: 12px; }
+.menu button, .choice {
+  min-height: 48px; padding: .5em 1.3em; border: 3px solid var(--ink); border-radius: 12px; cursor: pointer;
+  font: inherit; font-weight: 800; font-size: clamp(15px, 4.6cqh, 25px); color: var(--ink); background: var(--paper);
+  box-shadow: 0 4px 0 var(--ink); text-align: left; line-height: 1.25;
+}
+.menu button.main { background: var(--yellow); }
+.menu button small { display: block; font-size: .62em; font-weight: 700; }
+.menu button:active { translate: 0 3px; box-shadow: 0 1px 0 var(--ink); }
+button:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+.keys { font-size: clamp(12px, 3.1cqh, 17px); font-weight: 700; line-height: 1.9; }
+.keys kbd { padding: .1em .5em; margin-right: .2em; border-radius: 5px; font: inherit; background: #f3f6fc26; }
+.keys span { margin-right: 1.2em; white-space: nowrap; }
+.dim h2 { font-size: clamp(28px, 12cqh, 72px); font-weight: 900; line-height: 1.1; }
+.dim p { font-weight: 700; font-size: clamp(13px, 4cqh, 22px); line-height: 1.6; }
+.dim .menu { justify-content: center; }
+.dim .menu button { text-align: center; }
+.result { display: flex; align-items: center; gap: 6cqw; text-align: left; }
+.rank { font-size: clamp(64px, 34cqh, 220px); line-height: .9; font-weight: 900; color: var(--yellow); transform: skewX(-7deg); text-shadow: 0 .04em 0 var(--orange); }
+.result dl { display: grid; grid-template-columns: auto auto; gap: .2em 1.2em; font-weight: 800; font-size: clamp(14px, 4.8cqh, 26px); font-variant-numeric: tabular-nums; }
+.result dd { text-align: right; }
+.new { color: var(--yellow); }
+.portrait .title h1 { font-size: 15cqw; }
+.portrait .title .lead { font-size: 13px; margin-top: 10px; }
+.portrait .keys { font-size: 11px; line-height: 1.6; }
+.portrait .menu { gap: 8px; }
+.portrait .menu button { font-size: 15px; }
+
+/* タッチ操作 */
+#pad { position: absolute; inset: 0; z-index: 3; touch-action: none; }
+#pad i {
+  position: absolute; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-weight: 800;
+  background: #f3f6fc2e; border: 2px solid #f3f6fc80; color: var(--paper); text-shadow: 0 1px 3px var(--ink); pointer-events: none;
+}
+#pad i.on { background: #f3f6fc94; }
+#dpad { position: absolute; left: calc(14px + var(--sl)); bottom: calc(14px + var(--sb)); width: 164px; height: 92px; }
+#dpad i { width: 78px; height: 78px; bottom: 0; border-radius: 18px; }
+#dpad i::before { content: ""; border: 13px solid transparent; border-right: 20px solid var(--paper); border-left: 0; }
+#dpad i[data-dir=right] { right: 0; }
+#dpad i[data-dir=right]::before { rotate: 180deg; }
+#buttons { position: absolute; right: calc(12px + var(--sr)); bottom: calc(12px + var(--sb)); width: 224px; height: 158px; font-size: 12px; }
+#buttons [data-btn=jump] { width: 86px; height: 86px; right: 0; bottom: 6px; background: #18b89c73; }
+#buttons [data-btn=shot] { width: 80px; height: 80px; right: 90px; bottom: 0; background: #ff7b2e73; }
+#buttons [data-btn=dash] { width: 68px; height: 68px; right: 44px; bottom: 88px; background: #ffd64066; }
+.portrait #pad { inset: auto 0 0; top: calc(min(80vw, 56%) + var(--st)); }
+.portrait #dpad { bottom: calc(max(60px, 24%) + var(--sb)); }
+.portrait #dpad i { width: 80px; height: 88px; }
+.portrait #dpad { width: 168px; }
+.portrait #buttons { bottom: calc(max(44px, 18%) + var(--sb)); width: 190px; right: 10px; }
+.portrait #buttons [data-btn=jump] { width: 88px; height: 88px; }
