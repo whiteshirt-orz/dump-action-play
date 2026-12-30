@@ -1,10 +1,14 @@
 import { TILE } from '../core/constants.js';
 import { Backdrop, THEMES } from './backdrop.js';
 import { TileRenderer } from './tiles.js';
-import { drawRaika, drawScarf, drawEnemy } from './actors.js';
+import { drawEnemy } from './actors.js';
+import { drawRaika } from './raika.js';
 import { box, disc, glow, limb, poly, INK, TAU } from './draw.js';
 
 const FONT = '"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif';
+
+// 絵の砲口は弾の判定より少し高い。弾を砲口から出し、飛ぶ間に判定の高さへ合わせる
+const MUZZLE = { idle: 3, run: 3, jump: 4.5, fall: 3, dash: -2, wall: 5 };
 
 export class Renderer {
   constructor(canvas) {
@@ -36,7 +40,6 @@ export class Renderer {
     this.tiles = new TileRenderer(world.level, this.scale);
     this.parts = [];
     this.trail = [];
-    this.scarf = null;
     this.zone = world.zoneAt(world.player.cx).id;
     this.zoneName = world.zoneAt(world.player.cx).name;
     this.dawn = 0;
@@ -81,7 +84,13 @@ export class Renderer {
         this.burst(5, x, y - 6, 2, { life: 12, color: '#ffe9b0' });
         break;
       case 'slide': this.add('smoke', x, y - 2, { vy: -0.5, r: 3, life: 14, color: '#c9d3ea' }); break;
-      case 'shoot': this.add('glow', x, y, { r: 8 + e.level * 9, life: 7, color: e.level === 2 ? '#ffd640' : '#4be3ff' }); break;
+      case 'shoot': {
+        const lift = MUZZLE[this.world.player.state] ?? 3;
+        const shot = this.world.shots.at(-1); // 撃った瞬間に当たって消えていることがある
+        if (shot?.t <= 1) shot.lift = lift;
+        this.add('glow', x, y - lift, { r: 8 + e.level * 9, life: 7, color: e.level === 2 ? '#ffd640' : '#4be3ff' });
+        break;
+      }
       case 'hit':
         this.burst(4 + e.level * 5, x, y, 2.6 + e.level, { life: 13, color: e.level === 2 ? '#ffe066' : '#c6fff4' });
         this.add('ring', x, y, { r: 9 + e.level * 8, life: 10, color: '#ffffff' });
@@ -197,41 +206,9 @@ export class Renderer {
       cam.x = tx;
       cam.y = ty;
       this.snap = false;
-      this.scarf = null;
     } else {
       cam.x += (tx - cam.x) * (w.arena ? 0.08 : 0.16);
       cam.y += (ty - cam.y) * 0.14;
-    }
-
-    this.updateScarf(p, w.time);
-  }
-
-  updateScarf(p, time) {
-    const nx = p.cx - p.face * 1.5 + (p.state === 'dash' ? p.face * 4 : 0);
-    const ny = p.y + 26 - (p.state === 'dash' ? 16 : 20.5);
-    if (!this.scarf || Math.hypot(this.scarf[0].x - nx, this.scarf[0].y - ny) > 60) {
-      this.scarf = Array.from({ length: 7 }, (_, i) => ({ x: nx - p.face * i * 3, y: ny, ox: nx - p.face * i * 3, oy: ny }));
-    }
-    const s = this.scarf;
-    s[0].x = nx;
-    s[0].y = ny;
-    for (let i = 1; i < s.length; i++) {
-      const q = s[i];
-      const vx = (q.x - q.ox) * 0.86;
-      const vy = (q.y - q.oy) * 0.86;
-      q.ox = q.x;
-      q.oy = q.y;
-      q.x += vx - p.face * 0.16;
-      q.y += vy + 0.07 + Math.sin(time * 0.17 + i) * 0.09;
-    }
-    for (let k = 0; k < 3; k++) {
-      for (let i = 1; i < s.length; i++) {
-        const dx = s[i].x - s[i - 1].x;
-        const dy = s[i].y - s[i - 1].y;
-        const d = Math.hypot(dx, dy) || 1;
-        s[i].x = s[i - 1].x + (dx / d) * 3;
-        s[i].y = s[i - 1].y + (dy / d) * 3;
-      }
     }
   }
 
@@ -278,7 +255,6 @@ export class Renderer {
       c.restore();
     }
     if (mode !== 'title' && !p.dead && !(p.inv > 0 && p.hurt === 0 && w.time % 6 < 3)) {
-      if (this.scarf) drawScarf(c, this.scarf);
       c.save();
       c.translate(p.cx, p.y + p.h);
       c.scale(p.face, 1);
@@ -405,7 +381,7 @@ export class Renderer {
   shot(s) {
     const { c } = this;
     const x = s.x + s.w / 2;
-    const y = s.y + s.h / 2;
+    const y = s.y + s.h / 2 - (s.lift ?? 0) * Math.max(0, 1 - s.t / 14);
     const d = Math.sign(s.vx);
     if (s.level === 0) {
       glow(c, x, y, 10, '#4be3ff', 0.7);
