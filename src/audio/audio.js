@@ -91,7 +91,8 @@ export class GameAudio {
     const ch = s.chords[Math.floor(step / 16)];
     const n = s.leadAt.get(step);
     if (n) {
-      this.voice('square', hz(n.note), t, n.len * len * 0.95, 0.15, this.bus, { vib: n.len > 4 });
+      const wave = s.wave ?? 'square';
+      this.voice(wave, hz(n.note), t, n.len * len * 0.95, { square: 0.15, triangle: 0.3, sawtooth: 0.13 }[wave], this.bus, { vib: n.len > 4 });
       this.voice('sawtooth', hz(n.note) * 1.004, t, n.len * len * 0.95, 0.07, this.bus);
       this.voice('square', hz(n.note), t + len * 3, n.len * len * 0.8, 0.035, this.bus);
     }
@@ -204,6 +205,45 @@ const SFX = {
   rage(v, n) { v('sawtooth', 90, 420, 0.7, 0.24); n(0.7, 0.25, 300, 4000); },
   bossDown(v, n) { n(0.9, 0.5, 5000, 60); v('sawtooth', 500, 40, 0.8, 0.25); },
   bossExplode(v, n) { n(1.4, 0.7, 3500, 40); v('sine', 120, 26, 1.1, 0.5); },
+  weapon(v, n, e) {
+    const at = {
+      heat() { n(0.34, 0.4, 900, 3200); v('sawtooth', 180, 90, 0.26, 0.14); },
+      ice() { for (let i = 0; i < 3; i++) v('triangle', 1700 + i * 420, 2300 + i * 420, 0.12, 0.13, i * 0.03); },
+      wind() { n(0.3, 0.34, 1400, 500, 0, 'bandpass'); v('square', 520, 880, 0.18, 0.07); },
+      seed() { v('triangle', 300, 640, 0.14, 0.24); },
+      drill() { v('sawtooth', 110, 420, 0.34, 0.2); n(0.24, 0.2, 2600, 900); },
+      clock() { for (let i = 0; i < 4; i++) v('triangle', i % 2 ? 1180 : 1570, i % 2 ? 1180 : 1570, 0.08, 0.2, i * 0.1); v('sine', 900, 180, 0.5, 0.2); },
+      bolt() { v('sawtooth', 1500, 260, 0.2, 0.17); n(0.12, 0.26, 7000, 1500); },
+      aqua() { for (let i = 0; i < 3; i++) v('sine', 420 + i * 170, 900 + i * 210, 0.12, 0.2, i * 0.06); },
+    };
+    at[e.id]?.();
+  },
+  empty(v) { v('square', 220, 180, 0.07, 0.12); },
+  switch(v) { v('square', 880, 880, 0.04, 0.1); v('square', 1320, 1320, 0.06, 0.1, 0.045); },
+  weak(v, n) { v('square', 340, 1400, 0.12, 0.2); v('sawtooth', 900, 70, 0.34, 0.24, 0.05); n(0.3, 0.4, 5000, 300); },
+  freeze(v) { v('triangle', 2400, 1200, 0.22, 0.14); },
+  flame(v, n) { n(0.3, 0.36, 700, 2600); },
+  pillar(v, n) { n(0.4, 0.44, 500, 3000); v('sine', 90, 200, 0.3, 0.24); },
+  wind(v, n) { n(0.5, 0.34, 500, 2400, 0, 'bandpass'); },
+  vine(v, n) { n(0.16, 0.34, 1500, 300); v('triangle', 160, 420, 0.14, 0.24); },
+  thorn(v) { v('triangle', 420, 760, 0.08, 0.1); },
+  petal(v) { v('sine', 700, 1300, 0.2, 0.14); },
+  water(v, n) { n(0.44, 0.42, 1200, 3800); },
+  tide(v, n) { n(0.6, 0.44, 300, 1600); },
+  bubble(v) { v('sine', 340, 980, 0.13, 0.2); },
+  note(v) { v('square', 392, 392, 0.08, 0.13); v('square', 587, 587, 0.12, 0.13, 0.07); },
+  chime(v) { for (const f of [523, 784, 1046]) v('triangle', f, f, 0.5, 0.14); },
+  warp(v) { v('sine', 1600, 300, 0.2, 0.18); },
+  swoop(v) { v('triangle', 1300, 600, 0.22, 0.12); },
+  snap(v, n) { n(0.07, 0.3, 3000, 700); v('square', 210, 120, 0.08, 0.14); },
+  spring(v) { v('sine', 240, 900, 0.2, 0.3); },
+  splash(v, n) { n(0.22, 0.24, 2400, 600); },
+  shatter(v, n) { n(0.14, 0.2, 7000, 3000, 0, 'highpass'); },
+  sprout(v) { v('triangle', 260, 700, 0.12, 0.2); },
+  jet(v, n, e) { if (e.look === 'spark') v('sawtooth', 120, 90, 0.3, 0.07); else n(0.4, 0.13, 900, 2200); },
+  deliver(v) { [659, 784, 1047, 1319].forEach((f, i) => v('triangle', f, f, 0.2, 0.22, i * 0.09)); },
+  stamp(v, n) { n(0.12, 0.6, 500, 90); v('sine', 150, 60, 0.14, 0.5); },
+  get(v) { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => v('square', f, f, 0.16, 0.13, i * 0.085)); },
   spawn(v) { v('sine', 1400, 420, 0.22, 0.12); },
   select(v) { v('square', 660, 990, 0.09, 0.13); },
   pause(v) { v('square', 520, 390, 0.12, 0.13); },

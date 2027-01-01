@@ -3,6 +3,7 @@ const KEYS = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   KeyZ: 'jump', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump',
   KeyX: 'shot', KeyJ: 'shot', KeyC: 'dash', KeyK: 'dash',
+  KeyE: 'next', KeyV: 'next', KeyL: 'next', KeyQ: 'prev',
 };
 
 export class Controls {
@@ -60,7 +61,10 @@ export class Controls {
    * ジャンプとダッシュは、隣のボタンに深く入るか遠く離れるまで押したまま(少しずれても途切れない)。
    */
   buttons(x, y, held) {
-    const near = [...this.pad.querySelectorAll('[data-btn]')].map((b) => {
+    // 武器の切り替えは、そこから触れ始めたときだけ。指を滑らせて通っても切り替わらない
+    const list = [...this.pad.querySelectorAll('[data-btn]:not([hidden])')].filter((b) => b.dataset.btn !== 'next' || !held.length || held[0] === 'next');
+    if (held[0] === 'next') return held;
+    const near = list.map((b) => {
       const q = b.getBoundingClientRect();
       return { id: b.dataset.btn, d: Math.hypot(x - q.left - q.width / 2, y - q.top - q.height / 2) - q.width / 2 };
     }).sort((a, b) => a.d - b.d);
@@ -80,7 +84,7 @@ export class Controls {
       const last = [...this.keys.values()].filter((v) => v === 'left' || v === 'right').at(-1);
       on.delete(last === 'left' ? 'right' : 'left');
     }
-    for (const k of ['left', 'right', 'jump', 'shot', 'dash']) this.input.set(k, on.has(k));
+    for (const k of ['left', 'right', 'jump', 'shot', 'dash', 'next', 'prev']) this.input.set(k, on.has(k));
     for (const el of this.pad.querySelectorAll('i')) el.classList.toggle('on', on.has(el.dataset.dir ?? el.dataset.btn));
   }
 

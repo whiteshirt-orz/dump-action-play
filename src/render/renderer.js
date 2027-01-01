@@ -1,8 +1,10 @@
-import { TILE } from '../core/constants.js';
+import { TILE, ENERGY_MAX } from '../core/constants.js';
+import { WEAPONS } from '../core/weapons.js';
 import { Backdrop, THEMES } from './backdrop.js';
 import { TileRenderer } from './tiles.js';
 import { drawEnemy } from './actors.js';
 import { drawRaika } from './raika.js';
+import { drawBullet, drawWeaponShot, drawGimmick, drawHub, drawField, drawParcel, weaponIcon } from './effects.js';
 import { box, disc, glow, limb, poly, INK, TAU } from './draw.js';
 
 const FONT = '"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif';
@@ -40,7 +42,9 @@ export class Renderer {
     this.tiles = new TileRenderer(world.level, this.scale);
     this.parts = [];
     this.trail = [];
-    this.zone = world.zoneAt(world.player.cx).id;
+    this.zone = world.zoneAt(world.player.cx).theme;
+    this.zoneId = world.zoneAt(world.player.cx).id;
+    this.hubs = world.level.spawns.filter((s) => s.type === 'hub');
     this.zoneName = world.zoneAt(world.player.cx).name;
     this.dawn = 0;
     this.zoneFade = 0;
@@ -91,6 +95,27 @@ export class Renderer {
         this.add('glow', x, y - lift, { r: 8 + e.level * 9, life: 7, color: e.level === 2 ? '#ffd640' : '#4be3ff' });
         break;
       }
+      case 'weak':
+        this.burst(14, x, y, 3.6, { life: 20, color: '#ffe066' });
+        this.add('ring', x, y, { r: 30, life: 14, color: '#ffffff' });
+        this.add('text', x, y - 26, { vy: -0.5, life: 50, text: '効いた!', color: '#ffe066' });
+        this.shake = Math.max(this.shake, 6);
+        break;
+      case 'weapon': this.add('glow', x, y, { r: 15, life: 9, color: WEAPONS[e.id].color }); break;
+      case 'switch': this.add('ring', x, y + 14, { r: 20, life: 12, color: WEAPONS[e.id].color }); break;
+      case 'splash':
+        this.burst(9, x, y, 2, { life: 22, g: 0.12, kind: 'debris', r: 1.4, color: '#dffcff' });
+        break;
+      case 'spring': this.add('ring', x, y, { r: 20, life: 12, color: '#ffe066' }); break;
+      case 'shatter': this.burst(8, x, y - 4, 2.2, { kind: 'debris', life: 24, g: 0.16, r: 1.8, color: '#dffaff' }); break;
+      case 'sprout': this.burst(8, x, y - 3, 1.8, { life: 18, color: '#9fdc4a' }); break;
+      case 'warp':
+        this.add('beam', x, y, { life: 16, color: '#d9a8ff' });
+        this.add('ring', x, y, { r: 30, life: 16, color: '#d9a8ff' });
+        break;
+      case 'windTrail': this.add('glow', x, y, { r: 18, life: 12, color: '#7ef0b2' }); break;
+      case 'vine': case 'pillar': case 'water': this.shake = Math.max(this.shake, 3); break;
+      case 'deliver': this.burst(16, x, y, 2.4, { life: 34, color: '#ffe9a0' }); break;
       case 'hit':
         this.burst(4 + e.level * 5, x, y, 2.6 + e.level, { life: 13, color: e.level === 2 ? '#ffe066' : '#c6fff4' });
         this.add('ring', x, y, { r: 9 + e.level * 8, life: 10, color: '#ffffff' });
@@ -176,14 +201,15 @@ export class Renderer {
     this.trail = this.trail.filter((t) => t.t < 14);
     this.shake *= 0.86;
     this.flash = Math.max(0, this.flash - 0.03);
-    this.dawn = w.state === 'ending' ? Math.min(1, Math.max(0, (w.stateTime - 150) / 150)) : w.state === 'clear' ? 1 : 0;
+    this.dawn = w.stage.final && (w.endTime || w.state === 'clear') ? Math.min(1, (w.endTime ?? 0) / 150) : 0;
 
     const p = w.player;
     const zone = w.zoneAt(p.cx);
-    if (zone.id !== this.zone) {
+    if (zone.id !== this.zoneId) {
+      this.zoneId = zone.id;
       this.prevZone = this.zone;
-      this.zone = zone.id;
-      this.zoneFade = this.prevZone ? 1 : 0;
+      this.zone = zone.theme;
+      this.zoneFade = this.prevZone !== this.zone ? 1 : 0;
       this.zoneName = zone.name;
       this.banner = 150;
     }
@@ -234,15 +260,23 @@ export class Renderer {
     const seen = (o, m = 40) => o.x + (o.w ?? 0) > view.x - m && o.x < view.x + vw + m;
     for (const s of w.signs) if (seen(s)) this.sign(s, w);
     w.checkpoints.forEach((s, i) => { if (i > 0 && seen(s)) this.flag(s, i <= w.checkpoint, w.time); });
+    for (const g of this.hubs) if (seen(g, g.r + 60)) drawHub(c, g, w.time, this.zone);
+    for (const g of w.gimmicks) if (seen(g, 180)) drawGimmick(c, g, w.time);
+    for (const r of w.level.winds) if (r.x < view.x + vw && r.x + r.w > view.x) this.wind(r, w.time, view);
+    if (w.gust) this.wind({ x: w.arena.x0, y: w.arena.floor - 190, w: w.arena.x1 - w.arena.x0, h: 190, vx: w.gust, lift: 0 }, w.time, view);
     for (const m of w.movers) if (seen(m)) this.mover(m, w.time);
     for (const it of w.items) if (seen(it) && !(it.temp && it.t > 380 && it.t % 6 < 3)) this.item(it, w.time);
-    for (const b of w.bolts) this.bolt(b);
+    for (const b of w.bolts) { if (b.kind === 'bolt') this.bolt(b); else drawField(c, b); }
     for (const e of w.enemies) {
-      if (!seen(e, 60) || (e.boss && !e.active)) continue;
+      if (!seen(e, 60) || (e.boss && (!e.active || e.hidden))) continue;
       const blink = e.flash > 0 && e.flash % 4 >= 2;
       if (e.boss && e.mode === 'dying' && e.mt % 4 < 2) c.globalAlpha = 0.6;
       drawEnemy(c, e);
       c.globalAlpha = 1;
+      if (e.frozen > 0) {
+        const j = e.frozen < 40 ? Math.sin(e.frozen * 1.6) : 0;
+        box(c, e.x - 3 + j, e.y - 3, e.w + 6, e.h + 4, 3, '#9be8ff88', '#e8fbff', 1.2);
+      } else if (e.slow > 0) glow(c, e.x + e.w / 2, e.y + e.h / 2, e.w, '#d9a8ff', 0.5);
       if (blink) glow(c, e.x + e.w / 2, e.y + e.h / 2, Math.max(e.w, e.h) * 0.95, '#ffffff', 0.95);
     }
 
@@ -261,9 +295,15 @@ export class Renderer {
       drawRaika(c, this.pose());
       c.restore();
     }
-    for (const s of w.shots) this.shot(s);
+    if (w.delivered) {
+      const b = w.boss;
+      const d = Math.sign(p.cx - b.cx) || 1;
+      drawParcel(c, b.cx + d * (b.w / 2 + 7), b.y + b.h, Math.min(1, Math.max(0, (w.stateTime - 210) / 24)), w.time);
+    }
+    for (const s of w.shots) { if (s.weapon === 'buster') this.shot(s); else drawWeaponShot(c, s); }
     for (const b of w.bullets) this.bullet(b);
     for (const q of this.parts) this.part(q);
+    for (const r of w.level.water) if (r.x < view.x + vw && r.x + r.w > view.x) this.water(r, w.time, view);
     c.restore();
 
     this.weather(w);
@@ -277,6 +317,7 @@ export class Renderer {
   weather(w) {
     const { c, vw, vh } = this;
     if (this.reduced) return;
+    if (this.zone === 'ice') return this.snow(w);
     const heavy = this.zone === 'harbor' ? 46 : this.zone === 'sky' ? 26 * (1 - this.dawn) : 0;
     c.strokeStyle = '#cfe0ff';
     c.globalAlpha = 0.22;
@@ -297,6 +338,65 @@ export class Renderer {
       c.fillStyle = 'rgba(200,190,255,0.10)';
       c.fillRect(0, 0, vw, vh);
     }
+  }
+
+  snow(w) {
+    const { c, vw, vh } = this;
+    c.fillStyle = '#ffffff';
+    for (let i = 0; i < 54; i++) {
+      const sp = 0.7 + (i % 5) * 0.3;
+      const x = (((i * 97.3 - w.time * sp * 1.3 - this.cam.x * (0.5 + (i % 3) * 0.25)) % (vw + 20)) + vw + 20) % (vw + 20);
+      const y = ((i * 53.7 + w.time * sp) % (vh + 10)) - 5;
+      c.globalAlpha = 0.5 + (i % 3) * 0.2;
+      c.beginPath();
+      c.arc(x - 10, y + Math.sin(w.time * 0.03 + i) * 3, 0.8 + (i % 3) * 0.5, 0, TAU);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+
+  /** 風の向きが分かるように、流れる線を描く */
+  wind(r, t, view) {
+    const { c } = this;
+    c.strokeStyle = '#ffffff';
+    c.lineCap = 'round';
+    c.lineWidth = 1.2;
+    const n = Math.round((r.w * r.h) / 2600);
+    for (let i = 0; i < n; i++) {
+      const k = (t * 0.016 * (0.7 + (i % 4) * 0.2) + i * 0.377) % 1;
+      c.globalAlpha = Math.sin(k * Math.PI) * 0.55;
+      c.beginPath();
+      if (r.lift) {
+        const x = r.x + ((i * 61.3) % r.w);
+        const y = r.y + r.h - k * r.h;
+        c.moveTo(x, y);
+        c.bezierCurveTo(x + 3, y + 7, x - 3, y + 13, x, y + 20);
+      } else {
+        const y = r.y + ((i * 47.9) % r.h);
+        const x = r.vx > 0 ? r.x + k * r.w : r.x + r.w - k * r.w;
+        if (x < view.x - 40 || x > view.x + this.vw + 40) continue;
+        const d = Math.sign(r.vx);
+        c.moveTo(x, y);
+        c.bezierCurveTo(x - d * 9, y - 3, x - d * 17, y + 3, x - d * 26, y);
+      }
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+
+  water(r, t, view) {
+    const { c } = this;
+    const x0 = Math.max(r.x, view.x - 4);
+    const x1 = Math.min(r.x + r.w, view.x + this.vw + 4);
+    c.fillStyle = 'rgba(40,140,200,0.2)';
+    c.fillRect(x0, r.y, x1 - x0, r.h);
+    c.strokeStyle = '#dffcff';
+    c.globalAlpha = 0.8;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    for (let x = x0; x <= x1; x += 5) c.lineTo(x, r.y + Math.sin(x * 0.06 + t * 0.05) * 1.6);
+    c.stroke();
+    c.globalAlpha = 1;
   }
 
   sign(s, w) {
@@ -345,7 +445,14 @@ export class Renderer {
       poly(c, [x, y - 8, x + s * 0.4, y, x, y + 8], '#ffd0ee', null);
       return;
     }
-    const r = it.type === 'energyBig' ? 7 : 4.6;
+    const r = it.type.endsWith('Big') ? 7 : 4.6;
+    if (it.type.startsWith('ammo')) {
+      glow(c, x, y, r * 2, '#ffe14b', 0.5);
+      box(c, x - r * 0.7, y - r, r * 1.4, r * 2, r * 0.4, '#3b4163');
+      box(c, x - r * 0.35, y - r * 1.25, r * 0.7, r * 0.4, 0.5, '#8a93b0');
+      poly(c, [x + r * 0.2, y - r * 0.75, x - r * 0.42, y + r * 0.1, x - 0.2, y + r * 0.1, x - r * 0.2, y + r * 0.8, x + r * 0.44, y - r * 0.12, x + 0.2, y - r * 0.12], '#ffe14b', null);
+      return;
+    }
     glow(c, x, y, r * 2, '#8dffb0', 0.5);
     box(c, x - r, y - r * 0.8, r * 2, r * 1.6, r * 0.7, '#f3f6fc');
     box(c, x - r * 0.55, y - r * 0.8, r * 1.1, r * 1.6, 0.5, '#3fd07a', null);
@@ -401,6 +508,7 @@ export class Renderer {
 
   bullet(b) {
     const { c } = this;
+    if (drawBullet(c, b)) return;
     const x = b.x + b.w / 2;
     const y = b.y + b.h / 2;
     if (b.kind === 'bullet') {
@@ -498,7 +606,7 @@ export class Renderer {
     const L = this.insetL ?? 8;
     this.text('ライカ', L, 14, 8, '#ffffff');
     const k = p.hp / w.maxHp;
-    this.bar(L, 18, 56 + (w.maxHp - w.diff.hp) * 3, k, k > 0.5 ? '#3fd07a' : k > 0.25 ? '#ffd640' : '#ff5a5a');
+    this.bar(L, 18, 56 + (w.maxHp - w.diff.hp) * 2, k, k > 0.5 ? '#3fd07a' : k > 0.25 ? '#ffd640' : '#ff5a5a');
     for (let i = 0; i < w.lives; i++) {
       const x = L + 34 + i * 9;
       disc(c, x, 11, 3, '#f3f6fc', INK, 0.8);
@@ -513,13 +621,19 @@ export class Renderer {
       c.fillStyle = ck >= 1 ? '#ffd640' : '#4be3ff';
       c.fillRect(L + 1, 28, 40 * ck, 3);
     }
-    if (w.boss) {
+    if (w.weapon !== 'buster') {
+      const e = w.energy[w.weapon] / ENERGY_MAX;
+      weaponIcon(c, w.weapon, L + 6, 36, 6.5);
+      this.bar(L + 15, 34, 41, e, WEAPONS[w.weapon].color);
+      this.text(WEAPONS[w.weapon].name, L + 16, 32, 6, '#ffffff');
+    }
+    if (w.boss && w.state !== 'ending') {
       const bw = Math.min(170, vw * 0.45);
       const x = (vw - bw) / 2;
       this.bar(x, vh - 13, bw, w.boss.shownHp / w.boss.maxHp, '#ff4d7a');
       this.text(w.boss.name, x, vh - 17, 8, '#ffd0dc');
     }
-    if (this.banner > 0 && !w.boss) {
+    if (this.banner > 0 && !w.boss && THEMES[this.zone]) {
       const a = Math.min(1, this.banner / 30, (150 - this.banner) / 14);
       c.globalAlpha = a;
       const y = vh * 0.36;
@@ -534,8 +648,8 @@ export class Renderer {
     if (w.boss?.mode === 'intro' && !w.dialog && w.time % 24 < 14) {
       this.text('WARNING', vw / 2, vh * 0.4, 20, '#ff4d5e', 'center', 900);
     }
-    if (w.state === 'ending' && w.stateTime > 170) {
-      c.globalAlpha = Math.min(1, (w.stateTime - 170) / 40);
+    if (w.stage.final && w.endTime > 60) {
+      c.globalAlpha = Math.min(1, (w.endTime - 60) / 40);
       this.text('嵐が、止んだ。', vw / 2, vh * 0.38, 15, '#ffffff', 'center');
       c.globalAlpha = 1;
     }

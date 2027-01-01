@@ -93,6 +93,196 @@ export const SONGS = {
       f#5 - - - d#5 - - -
       b4/c#5 d#5/e5 f#5/g5 a5/b5 d#6 . b5 .`,
   },
+  // ステージ選択: 地図を広げて、次の配達先を選ぶ
+  select: {
+    bpm: 124, drums: 'soft', bass: 'pump', arp: true,
+    chords: 'F G Em Am F G C C',
+    lead: `
+      a4 - c5 - f5 - e5 c5
+      b4 - d5 - g5 - f5 d5
+      g4 - b4 - e5 - d5 b4
+      c5 - - e5 a4 - - .
+      a4 - c5 - f5 - a5 g5
+      f5 - d5 - b4 - d5 f5
+      e5 - - g5 c5 - e5 g5
+      c6 - - - . . . .`,
+  },
+  // 白銀ゲレンデ: 鈴のような高い音
+  ice: {
+    bpm: 150, drums: 'rock', bass: 'pump', arp: true, wave: 'triangle',
+    chords: 'D A Bm F#m G D Em A  Bm G D A Bm G A A',
+    lead: `
+      f#5 - a5 - d6 - a5 f#5
+      e5 - a5 - c#6 - a5 e5
+      d5 - f#5 - b5 - f#5 d5
+      c#5 - f#5 - a5 - - .
+      b5 - a5 g5 d5 - g5 b5
+      a5 - f#5 d5 a4 - d5 f#5
+      g5 - f#5 e5 b4 - e5 g5
+      a5 - - - e5 - c#5 -
+      b5 - - f#5 d5 - f#5 b5
+      d6 - - b5 g5 - b5 d6
+      a5 - f#5 - d5 - f#5 a5
+      c#6 - - a5 e5 - a5 -
+      b5/c#6 d6 b5 f#5 d5 - f#5 -
+      b5/a5 g5 d5 g5 b5 - d6 -
+      c#6 - a5 - e5 - a5 c#6
+      e6 - - - c#6 - a5 -`,
+  },
+  // 火山ベーカリー: 忙しい厨房
+  heat: {
+    bpm: 160, drums: 'break', bass: 'pump', arp: false,
+    chords: 'Em Em G A Em Em C B  C D Em Em C D B B',
+    lead: `
+      e5 . e5 g5 . e5 bb5 a5
+      . g5 . e5 d5 . e5 .
+      g5 . g5 b5 . g5 d6 b5
+      c#6 - a5 - e5 - a5 -
+      e5 . e5 g5 . e5 bb5 a5
+      . g5 . e5 d5 . b4 d5
+      c5 . e5 g5 . c6 b5 g5
+      f#5 - d#5 - b4 - d#5 f#5
+      g5 - - e5 c5 - e5 g5
+      a5 - - f#5 d5 - f#5 a5
+      b5 - a5 g5 - e5 - g5
+      b5 - - - e5/g5 a5/b5 - .
+      c6 - g5 - e5 - g5 c6
+      d6 - a5 - f#5 - a5 d6
+      d#6 - - b5 f#5 - b5 d#6
+      b5/a5 g5/f#5 d#5 f#5 b4 . b5 .`,
+  },
+  // 風車の谷: 追い風に乗る
+  wind: {
+    bpm: 156, drums: 'rock', bass: 'drive', arp: true,
+    chords: 'G D Em C G D C D  Em C G D C D G G',
+    lead: `
+      d5 - g5 - b5 - a5 g5
+      a5 - f#5 - d5 - - .
+      e5 - g5 - b5 - d6 b5
+      c6 - - b5 g5 - e5 -
+      d5 - g5 - b5 - a5 g5
+      a5 - d6 - f#5 - a5 -
+      g5 - e5 - c5 - e5 g5
+      f#5 - - a5 d5 - - -
+      b5 - - g5 e5 - g5 b5
+      c6 - - g5 e5 - g5 c6
+      b5 - d6 - g5 - b5 d6
+      a5 - - - d5/e5 f#5/g5 a5 -
+      c6 - b5 a5 g5 - e5 g5
+      d6 - c6 b5 a5 - f#5 a5
+      g5 - - b5 d6 - b5 g5
+      g5 - - - d5 - b4 -`,
+  },
+  // 大温室: 草の間で跳ねる
+  seed: {
+    bpm: 138, drums: 'break', bass: 'pump', arp: true, wave: 'triangle',
+    chords: 'Am D Am D F G Am Am  F G C Am F G E E',
+    lead: `
+      a4 . c5 e5 . a5 . e5
+      f#5 . d5 . a4 . d5 f#5
+      a4 . c5 e5 . c6 . a5
+      f#5 - - a5 d5 - - .
+      f5 . a5 c6 . a5 f5 .
+      g5 . b5 d6 . b5 g5 .
+      a5 - e5 - c5 - e5 a5
+      a5 - - - . e5 a5 .
+      c6 - a5 f5 - a5 c6 -
+      b5 - g5 d5 - g5 b5 -
+      c6 - g5 e5 - g5 c6 e6
+      e6 - c6 - a5 - e5 -
+      f5 - a5 - c6 - a5 f5
+      g5 - b5 - d6 - b5 g5
+      g#5 - - b5 e5 - g#5 b5
+      e6 - d6 b5 g#5 - e5 -`,
+  },
+  // 大採掘坑: 重い足取りとつるはし
+  drill: {
+    bpm: 142, drums: 'rock', bass: 'pump', arp: false,
+    chords: 'Cm Cm Fm G Cm Ab Fm G  Ab Bb Cm Cm Ab Bb G G',
+    lead: `
+      c5 - . c5 eb5 - d5 c5
+      g4 - . g4 bb4 - c5 -
+      f5 - . f5 ab5 - g5 f5
+      d5 - b4 - g4 - b4 d5
+      c5 - . c5 eb5 - f5 g5
+      ab5 - g5 - eb5 - c5 -
+      f5 - g5 ab5 - f5 c5 f5
+      g5 - - - d5 - b4 -
+      c6 - - ab5 eb5 - ab5 c6
+      bb5 - - f5 d5 - f5 bb5
+      g5 - eb5 - c5 - eb5 g5
+      c6 - - - g5/ab5 g5/f5 eb5 -
+      ab5 - c6 - eb6 - c6 ab5
+      bb5 - d6 - f6 - d6 bb5
+      b5 - - g5 d5 - g5 b5
+      d6 - b5 - g5 . g4 .`,
+  },
+  // 大時計塔: 秒針の刻みの上のワルツ風
+  clock: {
+    bpm: 148, drums: 'soft', bass: 'drive', arp: true,
+    chords: 'Bm F#m G D Em Bm F# F#  G A Bm Bm G A F# F#',
+    lead: `
+      b4 - f#5 - d5 - f#5 b5
+      a5 - f#5 - c#5 - f#5 -
+      g5 - b5 - d5 - g5 b5
+      a5 - - f#5 d5 - - .
+      e5 - g5 - b5 - g5 e5
+      d5 - f#5 - b5 - f#5 d5
+      c#5 - f#5 - a#5 - c#6 a#5
+      f#5 - - - . . f#5 .
+      d6 - b5 - g5 - b5 d6
+      e6 - c#6 - a5 - c#6 e6
+      d6 - c#6 b5 f#5 - b5 d6
+      b5 - - - f#5/g5 a5/b5 c#6 -
+      d6 - - b5 g5 - d5 g5
+      c#6 - - a5 e5 - a5 c#6
+      a#5 - c#6 - f#6 - c#6 a#5
+      f#5/g5 f#5/e5 d5 c#5 a#4 - c#5 f#5`,
+  },
+  // ネオン街: 真夜中のダンスフロア
+  bolt: {
+    bpm: 168, drums: 'fast', bass: 'drive', arp: true, wave: 'sawtooth',
+    chords: 'F#m D E F#m F#m D E C#  D E F#m C#m D E C# C#',
+    lead: `
+      f#5 . f#5 a5 . f#5 c#6 a5
+      . f#5 . d5 a5 . f#5 .
+      e5 . g#5 b5 . g#5 e5 g#5
+      a5 - f#5 - c#5 - . .
+      f#5 . f#5 a5 . f#5 c#6 e6
+      . d6 . a5 f#5 . a5 .
+      b5 . g#5 e5 . g#5 b5 .
+      g#5 - f5 - c#5 - f5 g#5
+      a5 - - f#5 d5 - f#5 a5
+      b5 - - g#5 e5 - g#5 b5
+      c#6 - a5 - f#5 - a5 c#6
+      e6 - - c#6 g#5 - c#6 -
+      d6/c#6 a5 f#5 a5 d6 - a5 -
+      e6/d6 b5 g#5 b5 e6 - b5 -
+      c#6 - g#5 - f5 - g#5 c#6
+      f6 - - - c#6 . g#5 .`,
+  },
+  // 水没水道局: 水の中の揺れ
+  aqua: {
+    bpm: 128, drums: 'soft', bass: 'pump', arp: true, wave: 'triangle',
+    chords: 'Eb Bb Cm Ab Eb Bb Ab Bb  Cm Gm Ab Eb Ab Bb Eb Eb',
+    lead: `
+      g5 - - bb5 eb5 - g5 -
+      f5 - - d5 bb4 - - .
+      eb5 - g5 - c6 - bb5 g5
+      ab5 - - eb5 c5 - - .
+      g5 - - bb5 eb6 - d6 bb5
+      f5 - bb5 - d6 - bb5 f5
+      c6 - ab5 - eb5 - ab5 c6
+      bb5 - - - f5 - d5 -
+      c6 - - g5 eb5 - g5 c6
+      bb5 - - g5 d5 - g5 bb5
+      ab5 - c6 - eb6 - c6 ab5
+      g5 - - bb5 eb5 - g5 bb5
+      c6 - bb5 ab5 eb5 - ab5 -
+      d6 - c6 bb5 f5 - bb5 -
+      eb6 - bb5 - g5 - bb5 eb6
+      eb5 - - - . . . .`,
+  },
   boss: {
     bpm: 176, drums: 'fast', bass: 'drive', arp: false,
     chords: 'Cm Cm Ab Bb Cm Cm Db G  Fm Fm Cm Cm Ab Bb G G',

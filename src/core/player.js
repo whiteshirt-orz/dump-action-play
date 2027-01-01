@@ -1,5 +1,6 @@
-import { PHY, CHARGE, SHOT, TILE, T } from './constants.js';
+import { PHY, CHARGE, SHOT, TILE, T, WATER, SPRING_V } from './constants.js';
 import { moveX, moveY, wallNear } from './physics.js';
+import { fireWeapon } from './weapons.js';
 
 export class Player {
   constructor(world, x, feetY) {
@@ -7,7 +8,7 @@ export class Player {
       w: 12, h: 26, x: x - 6, y: feetY - 26, vx: 0, vy: 0, face: 1, rides: true, ride: null,
       hp: world.maxHp, inv: 0, hurt: 0, grounded: true, coyote: 0, buffer: 0,
       dash: 0, dashHeld: 0, airDashed: false, momentum: false, lock: 0, jumping: false,
-      wall: 0, charge: 0, hold: 0, shootAnim: 0, run: 0, landAnim: 0, state: 'idle', dead: false,
+      wet: false, wall: 0, charge: 0, hold: 0, shootAnim: 0, run: 0, landAnim: 0, state: 'idle', dead: false,
     });
     this.safe = { x: this.x, y: this.y };
   }
@@ -28,6 +29,10 @@ export class Player {
     if (this.landAnim > 0) this.landAnim--;
     if (this.lock > 0) this.lock--;
 
+    const wet = world.inWater(this.cx, this.cy);
+    if (wet !== this.wet) world.emit('splash', this.cx, this.y + (wet ? this.h : this.h / 2));
+    this.wet = wet;
+
     this.buffer = inp.pressed.jump ? PHY.buffer : Math.max(0, this.buffer - 1);
     const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
 
@@ -43,7 +48,7 @@ export class Player {
     // 重力
     if (this.dash > 0 && this.dashAir) this.vy = 0;
     else {
-      this.vy = Math.min(PHY.maxFall, this.vy + PHY.gravity);
+      this.vy = Math.min(wet ? WATER.maxFall : PHY.maxFall, this.vy + PHY.gravity * (wet ? WATER.gravity : 1));
       if (this.wall && this.vy > PHY.wallSlide) this.vy = PHY.wallSlide;
     }
 
@@ -53,6 +58,12 @@ export class Player {
       const under = world.tile(Math.floor(this.cx / TILE), Math.floor((this.y + this.h + 1) / TILE));
       if (under === T.CONV_L) moveX(world, this, -0.8);
       if (under === T.CONV_R) moveX(world, this, 0.8);
+    }
+    const wind = world.windAt(this.cx, this.cy);
+    if (wind.x) moveX(world, this, wind.x * (this.dash > 0 ? 0.4 : 1));
+    if (wind.y && !(this.dash > 0 && this.dashAir)) {
+      this.vy = Math.max(-2.7, this.vy - wind.y);
+      if (this.vy < 0) { this.airDashed = false; this.ride = null; }
     }
     if (moveX(world, this, this.vx)) {
       if (this.dash > 0 && !this.dashAir) this.dash = 0;
@@ -76,6 +87,12 @@ export class Player {
       }
       world.stepOn(this);
       this.rememberSafe(world);
+      if (this.onTile(world, T.SPRING)) {
+        world.pressSpring(this);
+        this.vy = -SPRING_V;
+        this.takeoff();
+        this.jumping = false;
+      }
     } else if (this.coyote > 0) this.coyote--;
 
     this.run = this.grounded && Math.abs(this.vx) > 0.3 ? this.run + Math.abs(this.vx) : 0;
@@ -106,7 +123,7 @@ export class Player {
     else if (this.lock === 0) {
       if (dir) this.face = dir;
       const want = dir * top;
-      const acc = this.momentum ? 0.6 : PHY.accel;
+      const acc = this.grounded && this.onTile(world, T.ICE) ? 0.07 : this.momentum ? 0.6 : PHY.accel;
       this.vx += Math.max(-acc, Math.min(acc, want - this.vx));
     }
 
@@ -123,7 +140,7 @@ export class Player {
     // ジャンプと壁蹴り
     if (this.buffer > 0) {
       if (this.grounded || this.coyote > 0) {
-        this.vy = -PHY.jump;
+        this.vy = this.wet ? -WATER.jump : -PHY.jump;
         if (this.dash > 0) this.momentum = true;
         this.dash = 0;
         this.takeoff();
@@ -144,6 +161,12 @@ export class Player {
     }
     if (this.jumping && !inp.jump && this.vy < -PHY.jumpCut) this.vy = -PHY.jumpCut;
     if (this.vy >= 0) this.jumping = false;
+  }
+
+  /** 足の下に、その種類の床があるか */
+  onTile(world, t) {
+    const ty = Math.floor((this.y + this.h + 1) / TILE);
+    return world.tile(Math.floor((this.x + 1) / TILE), ty) === t || world.tile(Math.floor((this.x + this.w - 1) / TILE), ty) === t;
   }
 
   takeoff() {
@@ -170,6 +193,12 @@ export class Player {
 
   shoot(world, inp) {
     const auto = world.diff.autoCharge;
+    if (world.weapon !== 'buster') {
+      this.charge = 0;
+      this.hold = 0;
+      if (inp.pressed.shot && !fireWeapon(world, this)) this.fire(world, 0);
+      return;
+    }
     if (inp.pressed.shot) {
       this.fire(world, auto ? this.chargeLevel(world) : 0);
       this.hold = 0;
@@ -190,13 +219,13 @@ export class Player {
   }
 
   fire(world, level) {
-    if (level === 0 && world.shots.filter((s) => s.level === 0).length >= 3) return;
+    if (level === 0 && world.shots.filter((s) => s.weapon === 'buster' && s.level === 0).length >= 3) return;
     const spec = SHOT[level];
     const face = this.wall ? -this.wall : this.face;
     this.charge = 0;
     this.shootAnim = 18;
     world.shots.push({
-      level, dmg: spec.dmg, w: spec.w, h: spec.h, vx: face * spec.speed, t: 0, hit: new Set(),
+      weapon: 'buster', level, dmg: spec.dmg, w: spec.w, h: spec.h, vx: face * spec.speed, t: 0, hit: new Map(),
       x: this.cx + face * 12 - spec.w / 2, y: this.y + 11 - spec.h / 2, dead: false,
     });
     world.emit('shoot', this.cx + face * 16, this.y + 11, { level, face });
@@ -208,7 +237,8 @@ export class Player {
     const ty = Math.floor((this.y + this.h + 1) / TILE);
     const tx = Math.floor(this.cx / TILE);
     for (let i = -1; i <= 1; i++) {
-      if (world.level.tiles[ty * world.level.width + tx + i] !== T.SOLID) return;
+      const t = world.level.tiles[ty * world.level.width + tx + i];
+      if (t !== T.SOLID && t !== T.ICE) return;
     }
     this.safe = { x: this.x, y: this.y };
   }

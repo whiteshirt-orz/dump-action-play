@@ -1,7 +1,7 @@
 // 地形の絵。動かない部分は 16x15 タイルごとに 1 度だけ描いて使い回す。
-import { T, TILE } from '../core/constants.js';
+import { T, TILE, BEAT } from '../core/constants.js';
 import { THEMES } from './backdrop.js';
-import { hash, poly, box, INK } from './draw.js';
+import { hash, poly, box, INK, TAU } from './draw.js';
 
 const CW = 16;
 const CH = 15;
@@ -23,13 +23,17 @@ export class TileRenderer {
 
   isBlock(x, y) {
     const t = this.raw(x, y);
-    return t === T.SOLID || t === T.CONV_L || t === T.CONV_R;
+    return t === T.SOLID || t === T.CONV_L || t === T.CONV_R || t === T.ICE || t === T.SPRING;
   }
 
+  /** その場所を塗る色。縦長の区間の外壁は、隣の区間の上や下まで続いて見えるようにする */
   theme(x, y) {
-    // シャフトの左上と右下は、シャフトの外壁として塗る
-    if ((x < 260 && y < 30) || (x >= 280 && y > 19)) return THEMES.shaft;
-    return THEMES[this.level.zones.find((z) => x < z.x1)?.id ?? 'sky'];
+    const { zones } = this.level;
+    const i = Math.max(0, zones.findIndex((z) => x < z.x1));
+    const own = zones[x >= zones.at(-1).x1 ? zones.length - 1 : i];
+    if (y >= own.y0 - 1 && y < own.y1 + 5) return THEMES[own.theme];
+    const near = [zones[i - 1], zones[i + 1]].find((z) => z && y >= z.y0 && y < z.y1);
+    return THEMES[(near ?? own).theme];
   }
 
   chunk(cx, cy) {
@@ -107,6 +111,19 @@ export class TileRenderer {
     if (lf) { c.fillStyle = th.bolt; c.fillRect(X, Y, 2, 16); }
     if (rt) { c.fillStyle = th.line; c.fillRect(X + 14, Y, 2, 16); }
     if (dn) { c.fillStyle = th.line; c.fillRect(X, Y + 13, 16, 3); }
+    if (t === T.ICE) {
+      // すべる床: 厚い氷と、斜めの照り返し
+      const g = c.createLinearGradient(0, Y, 0, Y + 16);
+      g.addColorStop(0, '#e9fbff');
+      g.addColorStop(0.35, '#8fdcf2');
+      g.addColorStop(1, '#3f8fbd');
+      c.fillStyle = g;
+      c.fillRect(X, Y, 16.5, 16);
+      c.fillStyle = '#ffffffb0';
+      poly(c, [X + 3, Y + 12, X + 9, Y + 3, X + 11, Y + 3, X + 5, Y + 12], '#ffffff90', null);
+      c.fillRect(X, Y, 16.5, 1.6);
+      return;
+    }
     if (up) {
       c.fillStyle = th.line;
       c.fillRect(X, Y + 4, 16, 1.6);
@@ -115,6 +132,90 @@ export class TileRenderer {
       c.fillStyle = th.edgeHi;
       c.fillRect(X, Y, 16, 1.2);
     }
+  }
+
+  lava(c, X, Y, tx, time) {
+    const wave = (x) => Math.sin(time * 0.05 + x * 0.2) * 1.6;
+    c.fillStyle = '#ff5a1e';
+    c.beginPath();
+    c.moveTo(X, Y + 16.5);
+    for (let i = 0; i <= 16; i += 4) c.lineTo(X + i, Y + 2 + wave(X + i));
+    c.lineTo(X + 16.3, Y + 16.5);
+    c.fill();
+    c.strokeStyle = '#ffd640';
+    c.lineWidth = 2;
+    c.beginPath();
+    for (let i = 0; i <= 16; i += 4) c.lineTo(X + i, Y + 2.4 + wave(X + i));
+    c.stroke();
+    c.fillStyle = '#ffb02e';
+    const k = (time * 0.02 + tx * 0.37) % 1;
+    c.beginPath();
+    c.arc(X + 4 + ((tx * 7) % 9), Y + 13 - k * 8, 1.8 * (1 - k) + 0.4, 0, TAU);
+    c.fill();
+  }
+
+  /** 跳ねるキノコ。踏まれると縮む */
+  spring(c, X, Y, press) {
+    const k = press > 0 ? press / 14 : 0;
+    box(c, X + 5, Y + 4, 6, 8, 2, '#f6ead2', INK, 0.8);
+    c.fillStyle = '#e8555e';
+    c.strokeStyle = INK;
+    c.lineWidth = 0.9;
+    c.beginPath();
+    c.ellipse(X + 8, Y + 8 + k * 3, 9.4 + k * 2, 8 - k * 4, 0, Math.PI, 0);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = '#fff3d6';
+    for (const [dx, dy, r] of [[3, 5, 1.5], [8.5, 3, 2], [13, 5.6, 1.3]]) {
+      c.beginPath();
+      c.arc(X + dx, Y + dy + k * 4, r, 0, TAU);
+      c.fill();
+    }
+  }
+
+  rock(c, X, Y, tx, ty) {
+    const h = hash(tx, ty);
+    box(c, X + 0.5, Y + 0.5, 15, 15, 3, h > 0.5 ? '#a9805a' : '#9a7350', INK, 1);
+    poly(c, [X + 2, Y + 3, X + 9, Y + 1.6, X + 13, Y + 4, X + 6, Y + 6], '#cfa678', null);
+    c.strokeStyle = '#4f3823';
+    c.lineWidth = 1.1;
+    c.beginPath();
+    c.moveTo(X + 3 + h * 4, Y + 1);
+    c.lineTo(X + 7, Y + 8);
+    c.lineTo(X + 4, Y + 15);
+    c.moveTo(X + 7, Y + 8);
+    c.lineTo(X + 14, Y + 10);
+    c.stroke();
+  }
+
+  /** 拍の床。出ている間は光り、消える前にちらつく。消えている間は枠だけ */
+  beat(c, X, Y, t, world) {
+    const k = (world.time + (t === T.BEAT_B ? BEAT.period / 2 : 0)) % BEAT.period;
+    const on = k < BEAT.on;
+    const col = t === T.BEAT_A ? '#ff4fc0' : '#4be3ff';
+    if (on) {
+      const fade = k > BEAT.on - 30 && k % 8 < 4;
+      c.globalAlpha = fade ? 0.5 : 1;
+      box(c, X + 0.5, Y + 0.5, 15, 15, 2, '#1a1338', col, 1.6);
+      c.fillStyle = col;
+      c.fillRect(X + 1, Y + 1, 14, 4);
+      c.fillStyle = '#ffffff';
+      c.fillRect(X + 2, Y + 1.6, 12, 1.2);
+      c.globalAlpha *= 0.6;
+      c.fillStyle = col;
+      const bar = 2 + 6 * Math.abs(Math.sin(world.time * 0.12 + X));
+      c.fillRect(X + 4, Y + 14 - bar, 3, bar);
+      c.fillRect(X + 9, Y + 14 - (8 - bar), 3, 8 - bar);
+    } else {
+      c.globalAlpha = k > BEAT.period - 30 ? 0.75 : 0.28;
+      c.strokeStyle = col;
+      c.lineWidth = 1;
+      c.setLineDash([3, 3]);
+      c.strokeRect(X + 1.5, Y + 1.5, 13, 13);
+      c.setLineDash([]);
+    }
+    c.globalAlpha = 1;
   }
 
   draw(c, world, cam, vw, vh) {
@@ -130,7 +231,7 @@ export class TileRenderer {
     for (let ty = Math.max(0, Math.floor(cam.y / TILE)); ty <= Math.floor((cam.y + vh) / TILE); ty++) {
       for (let tx = Math.max(0, Math.floor(cam.x / TILE)); tx <= Math.floor((cam.x + vw) / TILE) && tx < W; tx++) {
         const t = this.raw(tx, ty);
-        if (t < T.CONV_L) continue;
+        if (t < T.CONV_L || t === T.ICE || t === T.GATE) continue;
         const X = tx * TILE;
         const Y = ty * TILE;
         if (t === T.CRUMBLE) {
@@ -153,7 +254,10 @@ export class TileRenderer {
           c.lineTo(X + 13 + j, Y + 7);
           c.stroke();
           c.globalAlpha = 1;
-        } else if (t === T.CONV_L || t === T.CONV_R) {
+        } else if (t === T.LAVA) this.lava(c, X, Y, tx, world.time);
+        else if (t === T.SPRING) this.spring(c, X, Y, world.springs?.get(ty * W + tx) ?? 0);
+        else if (t === T.ROCK) { if (!world.broken.has(ty * W + tx)) this.rock(c, X, Y, tx, ty); } else if (t === T.BEAT_A || t === T.BEAT_B) this.beat(c, X, Y, t, world);
+        else if (t === T.CONV_L || t === T.CONV_R) {
           const d = t === T.CONV_R ? 1 : -1;
           c.fillStyle = '#23262f';
           c.fillRect(X, Y, 16, 6);

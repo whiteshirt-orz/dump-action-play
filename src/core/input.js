@@ -1,10 +1,11 @@
-const ACTIONS = ['jump', 'shot', 'dash'];
+const ACTIONS = ['jump', 'shot', 'dash', 'next', 'prev'];
 
 /** 押されている状態から「今押した」を求め、1 フレーム分の入力にする */
 export class InputState {
   constructor() {
-    this.held = { left: false, right: false, jump: false, shot: false, dash: false };
-    this.tapped = { jump: false, shot: false, dash: false };
+    this.held = { left: false, right: false };
+    this.tapped = {};
+    for (const k of ACTIONS) this.held[k] = this.tapped[k] = false;
     this.prev = { ...this.held };
   }
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>ライカ・ブレイク</title>
-<meta name="description" content="ブラウザで遊べる 2D アクションゲーム。走る、跳ぶ、撃つ、壁を蹴る。嵐の塔を止めろ。">
+<meta name="description" content="ブラウザで遊べる 2D アクションゲーム。配達ロボットのライカが、8 人のボスに荷物を届ける。">
 <meta name="theme-color" content="#0d1024">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -20,7 +20,6 @@
       <button id="mute" type="button" aria-label="音を消す"></button>
       <button id="pause" type="button" aria-label="一時停止" hidden></button>
     </div>
-    <section id="screen" aria-live="polite"></section>
   </div>
   <div id="pad" hidden>
     <div id="dpad" data-zone="move"><i data-dir="left"></i><i data-dir="right"></i></div>
@@ -28,8 +27,10 @@
       <i data-btn="dash">ダッシュ</i>
       <i data-btn="shot">ショット</i>
       <i data-btn="jump">ジャンプ</i>
+      <i data-btn="next" id="swap" hidden><canvas></canvas></i>
     </div>
   </div>
+  <section id="screen" aria-live="polite"></section>
 </main>
 <noscript>このゲームを遊ぶには JavaScript を有効にしてください。</noscript>
 <script type="module" src="src/main.js"></script>

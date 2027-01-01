@@ -1,5 +1,6 @@
-// 敵・ボスの絵。すべて図形で描く。主人公は raika.js。原点は足元中央、右向きが基本。
-import { limb, poly, disc, box, joint, glow, INK, TAU } from './draw.js';
+// 雑魚敵の絵。すべて図形で描く。ボスは bosses.js、主人公は raika.js。原点は足元中央、右向きが基本。
+import { limb, poly, disc, box, glow, INK, TAU } from './draw.js';
+import { BOSS } from './bosses.js';
 
 const EYE = '#ff4d5e';
 
@@ -80,90 +81,148 @@ const ENEMY = {
       disc(c, 11, -14, 1.6, '#ffffff', INK, 0.6);
     } else box(c, 9, -18, 6, 3.6, 1, '#8a93b0');
   },
-  midboss(c, e) {
-    const crouch = (e.mode === 'stomp' && e.mt < 22) || (e.mode === 'charge' && e.mt < 40) ? 4 : 0;
-    const shake = e.mode === 'charge' && e.mt < 40 ? Math.sin(e.mt * 1.9) * 1.2 : 0;
-    c.translate(shake, 0);
-    const st = e.vx ? Math.sin(e.t * 0.5) * 3 : 0;
-    for (const s of [-1, 1]) {
-      limb(c, [s * 12, -12, s * 18, -9 + crouch * 0.4, s * 15 + st * s, -3], 6, '#59617f');
-      box(c, s * 15 - 7 + st * s, -5, 14, 5, 2, '#39426a');
-    }
-    c.translate(0, crouch);
-    // つの(ドーザー)
-    poly(c, [15, -26, 25, -22, 27, -6, 22, -4, 16, -10], '#ffd640');
-    for (let i = 0; i < 3; i++) poly(c, [17 + i * 2.6, -23 + i * 3, 20 + i * 2, -21.5 + i * 3, 19 + i * 2, -8 + i, 17 + i * 1.5, -9 + i], INK, null);
-    poly(c, [-22, -14, -18, -31, -6, -39, 10, -38, 20, -27, 21, -13, 14, -7, -16, -7], '#c24a3f');
-    poly(c, [-22, -14, 21, -13, 14, -7, -16, -7], '#8d2f33', null);
-    poly(c, [-16, -29, -6, -36, 6, -36, 0, -30], '#e87a60', null);
-    for (let i = 0; i < 3; i++) limb(c, [-17 + i * 5, -36 + i * -1, -19 + i * 5, -42 - i], 2.4, '#59617f');
-    box(c, 3, -29, 14, 8, 3, INK, null);
-    const angry = e.hp < e.maxHp / 2;
-    poly(c, [5, -28, 15, -26, 15, -23, 5, -23], angry ? '#ff3b3b' : '#ffe066', null);
-    glow(c, 11, -25, 9, angry ? '#ff4d3b' : '#ffd640', 0.6);
-    for (const x of [-12, -4, 4]) disc(c, x, -11, 1.4, '#ffd9a0', INK, 0.5);
+  lobber(c, e) {
+    const w = e.wind ? -1 : 0;
+    box(c, -9, -5, 18, 5, 2, '#39426a');
+    poly(c, [-9, -5, -7, -17, 7, -17, 9, -5], '#5fa8c9');
+    poly(c, [-9, -5, -8, -10, 8, -10, 9, -5], '#3b7a9c', null);
+    disc(c, 0, -19, 6.4, '#d8eef6');
+    disc(c, 3, -19.6, 2.4, INK, null);
+    disc(c, 3.6, -20.2, 0.9, '#ffffff', null);
+    box(c, -6.5, -26, 12, 4, 1.5, '#e8555e');
+    limb(c, [-3, -14, -10, w ? -24 : -11], 2.8, '#3b7a9c');
+    limb(c, [4, -14, 9, w ? -25 : -10], 2.8, '#5fa8c9');
+    if (w) disc(c, 9, -29, 4.6, '#f4fbff');
   },
-  boss(c, e) {
-    const air = !e.grounded;
-    const t = e.t;
-    const bob = air ? Math.sin(t * 0.1) * 1.5 : Math.sin(t * 0.05) * 0.6;
-    const dash = e.mode === 'dash';
-    const lean = dash ? (e.mt > 40 ? 9 : -4) : 0;
-    const dive = e.mode === 'dive' && e.mt >= 74;
-    c.translate(0, bob * (air ? 1 : 0));
-    const hipY = dash ? -13 : -17;
-    // マント
-    const f = Math.sin(t * 0.12) * 2.5;
-    const cx = -lean * 1.2;
-    poly(c, [-3 + lean * 0.7, hipY - 14, -12 + cx, hipY - 2 + f * 0.4, -15 + cx * 2 + f, dive ? -26 : -3, -9 + cx, dive ? -20 : -6 + f * 0.5, -4 + cx, dive ? -24 : -1, 4 + lean * 0.4, hipY - 6], '#4b2a86');
-    poly(c, [-3 + lean * 0.7, hipY - 13, -8 + cx, hipY, -9 + cx, -7, -3, hipY - 3], '#6a41b8', null);
-    // 脚
-    const l1 = dive ? [-2, 0] : air ? [-4, -3] : dash ? [-12, -2] : [-5, 0];
-    const l2 = dive ? [2, 1] : air ? [4, -6] : dash ? [6, 0] : [5, 0];
-    for (const [ft, col, s] of [[l1, '#1f1b38', -1.5], [l2, '#2f2a55', 1.5]]) {
-      const k = joint(s, hipY, ft[0], ft[1] - 2, 9, 9, -1);
-      limb(c, [s, hipY, ...k], 3.6, col);
-      limb(c, [...k, ft[0], ft[1] - 2], 3.8, '#e9e4ff');
-      poly(c, [ft[0] - 3, ft[1] - 3, ft[0] + 2, ft[1] - 3, ft[0] + 7, ft[1], ft[0] - 3, ft[1]], '#c8bdf2');
+  toaster(c, e) {
+    const pop = e.wind ? Math.sin(e.t * 0.9) * 0.8 : 0;
+    limb(c, [-7, -4, -8, 0], 2.4, '#59617f');
+    limb(c, [7, -4, 8, 0], 2.4, '#59617f');
+    c.translate(0, pop);
+    if (e.wind) for (const x of [-5, 4]) box(c, x - 3.5, -23, 7, 9, 2, '#e7b878', '#8a5a30');
+    box(c, -12, -17, 24, 14, 4.5, '#d9dfec');
+    box(c, -12, -8, 24, 5, 2, '#9aa3bd', null);
+    c.fillStyle = INK;
+    c.fillRect(-9, -16.6, 7, 1.8);
+    c.fillRect(1, -16.6, 7, 1.8);
+    disc(c, 5, -10, 2.7, e.wind ? EYE : '#ffb04a');
+    disc(c, 5.8, -10, 1.1, INK, null);
+    limb(c, [-12, -11, -14.5, e.wind ? -7 : -13], 2, '#e8555e');
+  },
+  speaker(c, e) {
+    const k = e.wind ? 1 + Math.sin(e.t * 0.9) * 0.14 : 1;
+    limb(c, [-6, -3, -8, 0], 2.6, '#59617f');
+    limb(c, [6, -3, 8, 0], 2.6, '#59617f');
+    box(c, -10, -25, 20, 23, 3, '#352b5e');
+    box(c, -8.4, -23.4, 16.8, 19.8, 2, '#211a42', null);
+    disc(c, 0, -10, 6 * k, '#8a93b0');
+    disc(c, 0, -10, 3 * k, e.wind ? '#ff4fc0' : '#2b2450');
+    disc(c, 0, -19.4, 3 * (2 - k), '#8a93b0');
+    disc(c, 0.8, -19.4, 1.4, e.wind ? EYE : '#4be3ff', null);
+    if (e.wind) glow(c, 0, -12, 17, '#ff4fc0', 0.5);
+  },
+  puffer(c, e) {
+    const k = e.wind ? 1.25 : 1;
+    c.translate(0, -11);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU;
+      limb(c, [Math.cos(a) * 7, Math.sin(a) * 7, Math.cos(a) * 10.6 * k, Math.sin(a) * 10.6 * k], 1.4, '#fff3d6');
     }
-    // 胴
-    const nx = lean * 0.7;
-    const ny = hipY - 13;
-    poly(c, [nx - 6, ny, nx + 6.5, ny, 4, hipY + 1, -3.6, hipY + 1], '#e9e4ff');
-    poly(c, [nx - 6, ny, nx - 1.5, ny, -0.8, hipY + 1, -3.6, hipY + 1], '#b9addf', null);
-    const core = e.raged ? '#ff4d7a' : '#4be3ff';
-    disc(c, nx + 1.5, ny + 5, 2.4, core);
-    glow(c, nx + 1.5, ny + 5, 8, core, 0.7);
-    // 頭と角
-    const hx = nx + 1;
-    const hy = ny - 5.5;
-    poly(c, [hx - 3, hy - 2, hx - 9, hy - 13, hx + 0.5, hy - 5], '#ffd640');
-    poly(c, [hx + 1, hy - 4, hx + 3, hy - 14, hx + 5, hy - 3], '#ffd640');
-    disc(c, hx, hy, 5.4, '#2f2a55');
-    poly(c, [hx - 1, hy - 1.5, hx + 5.4, hy - 2.5, hx + 5, hy + 0.7, hx, hy + 1.3], core, null);
-    glow(c, hx + 3, hy - 0.6, 6, core, 0.8);
-    // 腕と杖
-    const cast = e.mode === 'orbs' || e.mode === 'bolts' || e.mode === 'intro';
-    const hand = cast ? [nx + 10, ny - 6 + Math.sin(t * 0.2)] : dash ? [nx - 8, ny + 6] : dive ? [nx + 3, ny + 14] : [nx + 9, ny + 6];
-    const k = joint(nx + 3, ny + 2, hand[0], hand[1], 6.5, 6.5, 1);
-    c.save();
-    c.translate(hand[0], hand[1]);
-    c.rotate(dash ? 1.35 : dive ? 3.14 : cast ? 0.25 : 0.12);
-    limb(c, [0, 16, 0, -14], 1.6, '#ffd640');
-    poly(c, [0, -23, 4, -16, 0, -12, -4, -16], core);
-    glow(c, 0, -17, cast ? 14 : 8, core, 0.9);
-    c.restore();
-    limb(c, [nx + 3, ny + 2, ...k, ...hand], 2.8, '#2f2a55');
-    disc(c, hand[0], hand[1], 2.4, '#e9e4ff');
-    disc(c, nx + 3.6, ny + 1.6, 3.4, '#e9e4ff');
+    const f = Math.sin(e.t * 0.3) * 2;
+    poly(c, [-7, 0, -13, -5 + f, -12, 5 + f], '#e0892e');
+    disc(c, 0, 0, 8.6 * k, '#ffb83d');
+    c.fillStyle = '#fff0c8';
+    c.beginPath();
+    c.ellipse(1, 3.6 * k, 6 * k, 4 * k, 0, 0, TAU);
+    c.fill();
+    disc(c, 4, -2.4, 2.5, '#ffffff');
+    disc(c, 4.8, -2.4, 1.2, e.wind ? EYE : INK, null);
+  },
+  swooper(c, e) {
+    const f = e.dive ? -0.5 : Math.sin(e.t * 0.35);
+    c.translate(0, -7);
+    poly(c, [-2, -1, -7, -9 * f - 2, -16, -11 * f, -9, 2], '#3a6fb0');
+    poly(c, [-9, 0, -16, -2, -15, 3], '#2b568c');
+    poly(c, [-10, 0, -4, -5, 6, -5, 10, -1, 5, 4, -5, 4], '#5b9be0');
+    poly(c, [-10, 0, 5, 1, 5, 4, -5, 4], '#dfeefb', null);
+    poly(c, [1, -2, 0, -11 * f - 3, -9, -13 * f, -5, 1], '#7fb6ef');
+    poly(c, [9, -3, 15, 0, 9, 1.6], '#ffd640');
+    disc(c, 6, -2, 1.9, '#ffffff', INK, 0.6);
+    disc(c, 6.6, -2, 1, e.dive ? EYE : INK, null);
+  },
+  snapper(c, e) {
+    const top = -e.h;
+    const s = Math.sin(e.t * 0.08) * 1.6;
+    limb(c, [0, 0, s * 0.5 - 3, top * 0.45, s, top + 9], 3.4, '#4fae4a');
+    for (const d of [-1, 1]) poly(c, [0, -1, d * 7, -6, d * 13, -2, d * 6, 0.5], '#3b8f3e');
+    c.translate(s, top + 8);
+    const open = e.up > 0.4 ? 0.25 + Math.abs(Math.sin(e.t * 0.3)) * 0.35 : e.wind ? 0.6 : 0.16;
+    for (const d of [-1, 1]) {
+      c.save();
+      c.rotate(d * open);
+      c.fillStyle = d < 0 ? '#e8555e' : '#c43d54';
+      c.strokeStyle = INK;
+      c.lineWidth = 0.9;
+      c.beginPath();
+      c.moveTo(-7, 0);
+      c.quadraticCurveTo(0, d * 13, 13, d * 1);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      for (let i = 0; i < 3; i++) poly(c, [i * 4 - 1, 0, i * 4 + 2.4, 0, i * 4 + 0.8, -d * 3], '#ffffff', INK, 0.5);
+      c.restore();
+    }
+    disc(c, -3, -5, 1.7, '#ffe14b', INK, 0.6);
+  },
+  fish(c, e) {
+    const f = Math.sin(e.t * 0.3) * 3;
+    c.translate(0, -6.5);
+    poly(c, [-8, 0, -15, -6 + f, -13, 0, -15, 6 + f], '#2c9c8a');
+    poly(c, [-9, 0, -3, -6, 6, -5, 12, 0, 6, 5, -3, 6], '#43d0b0');
+    poly(c, [-9, 0, 12, 0, 6, 5, -3, 6], '#2c9c8a', null);
+    poly(c, [-2, -5.6, 2, -10, 5, -5], '#ffd640');
+    disc(c, 6.4, -1.4, 2.7, '#fff3d6');
+    disc(c, 7.2, -1.4, 1.3, EYE, null);
+    for (const x of [-4, 0]) { c.fillStyle = '#176a60'; c.fillRect(x, -3, 1.4, 6); }
+  },
+  digger(c, e) {
+    if (e.hidden) {
+      const k = e.rise ? Math.sin(e.rise * 1.5) * 1.5 : 0;
+      poly(c, [-11, 0, -6, -3 + k, 0, -5 + k, 6, -3 - k, 11, 0], '#6b4a30');
+      if (!e.rise) for (const x of [-3, 3]) disc(c, x, -3, 1.1, '#ffe14b', null);
+      return;
+    }
+    const w = Math.sin(e.x * 0.4) * 2;
+    limb(c, [-4, -4, -5 + w, 0], 3, '#5a4030');
+    limb(c, [4, -4, 5 - w, 0], 3, '#5a4030');
+    disc(c, 0, -9, 8.4, '#8a6244');
+    poly(c, [-8, -11, -6, -18, 5, -18.6, 8.6, -11.5], '#ffd640');
+    disc(c, 2, -17, 2, '#fffbe0', INK, 0.6);
+    glow(c, 6, -17, 7, '#fff3a0', 0.5);
+    poly(c, [5, -9, 14, -6, 5, -4], '#d9dfec');
+    limb(c, [7, -8, 8.5, -5], 0.8, '#8a93b0', null);
+    disc(c, 3, -10, 1.3, INK, null);
+  },
+  cuckoo(c, e) {
+    const f = Math.sin(e.t * 0.5);
+    c.translate(0, -8);
+    poly(c, [-8, 0, -14, -3, -14, 3], '#8d5a2e');
+    poly(c, [-9, 0, -4, -6, 5, -6, 9, -1, 5, 5, -4, 5], '#c98a4a');
+    poly(c, [-9, 0, 8, 1, 5, 5, -4, 5], '#f2dcae', null);
+    poly(c, [-3, -3, 3, -3, 0, -12 * f - 3, -8, -11 * f], '#8d5a2e');
+    poly(c, [8, -3, 13, -1, 8, 1], '#ffd640');
+    disc(c, 5, -2.4, 1.9, '#ffffff', INK, 0.6);
+    disc(c, 5.6, -2.4, 0.9, INK, null);
+    disc(c, -1, 6.5, 3, '#8a93b0');
+    disc(c, -1, 6.5, 1.1, INK, null);
   },
 };
 
+/** 敵を描く。ボスは kind(ステージの ID)で見分ける */
 export function drawEnemy(c, e) {
-  const key = e.type;
   c.save();
   c.translate(e.x + e.w / 2, e.y + e.h);
   c.scale(e.face, 1);
-  ENEMY[key](c, e);
+  (e.boss ? BOSS[e.kind] : ENEMY[e.type])(c, e);
   c.restore();
 }

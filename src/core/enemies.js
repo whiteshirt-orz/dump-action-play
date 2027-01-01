@@ -136,7 +136,158 @@ class Guard extends Enemy {
   }
 }
 
-const TYPES = { walker: Walker, drone: Drone, turret: Turret, hopper: Hopper, guard: Guard };
+/** ポイ: 動かず、山なりに物を投げる */
+class Lobber extends Enemy {
+  constructor(s) { super(s, 20, 24, 3, 3); }
+  update(world) {
+    this.facePlayer(world);
+    const c = this.t % 130;
+    this.wind = c > 64 && c < 90;
+    const dx = world.player.cx - this.cx;
+    if (c === 90 && Math.abs(dx) < 210) {
+      world.enemyShot('snow', this.cx, this.y - 2, Math.max(-3, Math.min(3, dx / 54)), -4.2);
+      world.emit('lob', this.cx, this.y);
+    }
+    this.gravity(world);
+  }
+}
+
+/** トースタ: 上へトーストを 2 枚飛ばす */
+class Toaster extends Enemy {
+  constructor(s) { super(s, 24, 18, 3, 3); }
+  update(world) {
+    this.facePlayer(world);
+    const c = this.t % 150;
+    this.wind = c > 70 && c < 100;
+    if (c === 100 && Math.abs(world.player.cx - this.cx) < 210) {
+      for (const v of [0.8, 1.7]) world.enemyShot('toast', this.cx, this.y - 4, this.face * v * world.diff.speed, -4.2);
+      world.emit('lob', this.cx, this.y);
+    }
+    this.gravity(world);
+  }
+}
+
+/** スピーカ: 斜めに音を飛ばす。フグ: ふくらんで針を飛ばす(浮いている) */
+class Radial extends Enemy {
+  constructor(s) {
+    super(s, 20, 22, 3, 3);
+    this.float = s.type === 'puffer';
+    this.homeY = this.y;
+  }
+  update(world) {
+    this.facePlayer(world);
+    const c = this.t % 160;
+    this.wind = c > 76 && c < 130;
+    if (this.float) this.y = this.homeY + Math.sin(this.t * 0.04) * 8;
+    else this.gravity(world);
+    if (c === 112 && Math.hypot(world.player.cx - this.cx, world.player.cy - this.cy) < 210) {
+      const list = this.float ? [0, 1, 2, 3, 4, 5].map((i) => (i * Math.PI) / 3 + 0.5) : [-2.5, -0.64, -0.12, -3.02];
+      for (const a of list) {
+        world.enemyShot(this.float ? 'spine' : 'note', this.cx, this.cy, Math.cos(a) * 1.6 * world.diff.speed, Math.sin(a) * 1.6 * world.diff.speed, { life: 130 });
+      }
+      world.emit(this.float ? 'enemyShoot' : 'note', this.cx, this.cy);
+    }
+  }
+}
+
+/** トビー: 高い所で待ち、弧を描いて飛びかかる */
+class Swooper extends Enemy {
+  constructor(s) { super(s, 22, 14, 2, 3); this.homeY = this.y; this.dive = 0; this.wait = 30; }
+  update(world) {
+    const p = world.player;
+    if (!this.dive) {
+      this.facePlayer(world);
+      this.y += (this.homeY + Math.sin(this.t * 0.06) * 5 - this.y) * 0.1;
+      if (--this.wait <= 0 && Math.abs(p.cx - this.cx) < 130 && p.cy > this.cy) {
+        this.dive = 1;
+        this.depth = Math.min(130, p.cy - this.homeY - 4);
+        this.vx = this.face * 2.1 * world.diff.speed;
+        world.emit('swoop', this.cx, this.cy);
+      }
+      return;
+    }
+    this.dive++;
+    this.x += this.vx;
+    const k = this.dive / 78;
+    const ny = this.homeY + Math.sin(Math.min(1, k) * Math.PI) * this.depth;
+    this.vy = ny - this.y;
+    this.y = ny;
+    if (k >= 1) { this.dive = 0; this.wait = 70; this.vx = 0; this.vy = 0; }
+  }
+}
+
+/** パクリ: 近づくと首を伸ばしてかみつく草 */
+class Snapper extends Enemy {
+  constructor(s) { super(s, 20, 16, 3, 4); this.base = s.y; this.up = 0; }
+  update(world) {
+    this.facePlayer(world);
+    const near = Math.abs(world.player.cx - this.cx) < 84 && Math.abs(world.player.cy - this.base) < 110;
+    const c = this.t % 120;
+    this.wind = near && c > 40 && c < 64;
+    const want = c >= 64 && c < 100 && (near || this.up > 0.3) ? 1 : 0;
+    if (want && this.up < 0.1) world.emit('snap', this.cx, this.y);
+    this.up += (want - this.up) * 0.14;
+    this.h = 16 + this.up * 32;
+    this.y = this.base - this.h;
+  }
+}
+
+/** ギョロ: 波を描いて泳ぎ、壁で折り返す */
+class Fish extends Enemy {
+  constructor(s) { super(s, 22, 13, 2, 3); this.homeY = this.y; }
+  update(world) {
+    this.vx = this.face * 1.15 * world.diff.speed;
+    if (moveX(world, this, this.vx)) this.face *= -1;
+    const ny = this.homeY + Math.sin(this.t * 0.045) * 18;
+    this.vy = ny - this.y;
+    this.y = ny;
+  }
+}
+
+/** ホリ: 地中で待ち伏せし、近づくと飛び出して追ってくる */
+class Digger extends Enemy {
+  constructor(s) { super(s, 20, 18, 3, 3); this.hidden = true; }
+  update(world) {
+    const dx = world.player.cx - this.cx;
+    if (this.hidden) {
+      if (!this.rise && Math.abs(dx) < 74 && Math.abs(world.player.cy - this.cy) < 60) this.rise = 1;
+      if (this.rise && ++this.rise > 32) {
+        this.hidden = false;
+        this.vy = -3.6;
+        this.facePlayer(world);
+        world.emit('dust', this.cx, this.y + this.h);
+      }
+      return;
+    }
+    if (this.grounded && this.t % 60 === 0) this.facePlayer(world);
+    this.vx = this.grounded && this.floorAhead(world, this.face) ? this.face * 1.05 * world.diff.speed : this.grounded ? 0 : this.vx;
+    moveX(world, this, this.vx);
+    this.gravity(world);
+  }
+}
+
+/** ポッポ: まっすぐ横切りながら歯車を落とす */
+class Cuckoo extends Enemy {
+  constructor(s) { super(s, 20, 16, 2, 3); this.homeY = this.y; this.homeX = this.x; }
+  update(world) {
+    const dx = world.player.cx - this.cx;
+    if (!this.turn) { this.facePlayer(world); this.turn = 1; }
+    if (Math.abs(this.x - this.homeX) > 120 && Math.sign(this.x - this.homeX) === this.face) this.face *= -1;
+    this.vx = this.face * 1.2 * world.diff.speed;
+    if (moveX(world, this, this.vx)) this.face *= -1;
+    this.y = this.homeY + Math.sin(this.t * 0.12) * 3;
+    if (this.cool > 0) this.cool--;
+    else if (Math.abs(dx) < 26 && world.player.cy > this.cy) {
+      world.enemyShot('toast', this.cx, this.y + this.h, this.vx * 0.3, 0.4, { kind: 'nut' });
+      this.cool = 90;
+    }
+  }
+}
+
+const TYPES = {
+  walker: Walker, drone: Drone, turret: Turret, hopper: Hopper, guard: Guard, lobber: Lobber, toaster: Toaster,
+  speaker: Radial, puffer: Radial, swooper: Swooper, snapper: Snapper, fish: Fish, digger: Digger, cuckoo: Cuckoo,
+};
 export const isEnemy = (type) => type in TYPES;
 export const createEnemy = (spawn) => new TYPES[spawn.type](spawn);
 export { Enemy };

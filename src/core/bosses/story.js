@@ -1,91 +1,17 @@
-import { Enemy } from './enemies.js';
-import { moveX, moveY } from './physics.js';
-import { ARENA } from './level.js';
+// イントロと最終ステージのボス
+import { Boss } from './base.js';
+import { moveX } from '../physics.js';
 
-/** ボスの共通部分: 登場 → 戦闘 → 爆発。被弾後しばらくは弾が効かない。 */
-class Boss extends Enemy {
-  constructor(spawn, w, h, hp, dmg, arena) {
-    super(spawn, w, h, hp, dmg);
-    Object.assign(this, { boss: true, maxHp: hp, arena, mode: 'wait', mt: 0, guard: 0, last: '', count: 0, shownHp: 0 });
-  }
-
-  go(mode) { this.mode = mode; this.mt = 0; }
-
-  takeHit(world, shot) {
-    if (this.guard > 0 || this.mode === 'wait' || this.mode === 'intro' || this.mode === 'dying') return 'pass';
-    this.hp = Math.max(0, this.hp - shot.dmg);
-    this.flash = 10;
-    this.guard = 26;
-    if (this.hp <= 0) {
-      this.go('dying');
-      this.vx = 0;
-      world.bossDown(this);
-    }
-    return 'hit';
-  }
-
-  /** 直前と違う技を選ぶ */
-  pick(world, moves) {
-    const list = moves.filter((m) => m !== this.last);
-    this.last = list[Math.floor(world.rng() * list.length)];
-    this.go(this.last);
-  }
-
-  fall(world, g = 0.26) {
-    this.vy = Math.min(7, this.vy + g);
-    const hit = moveY(world, this, this.vy);
-    const landed = hit === 1 && !this.grounded;
-    this.grounded = hit === 1;
-    if (hit) this.vy = 0;
-    return landed;
-  }
-
-  common(world) {
-    this.t++;
-    this.mt++;
-    if (this.flash > 0) this.flash--;
-    if (this.guard > 0) this.guard--;
-    if (this.mode === 'intro') this.shownHp = Math.min(this.maxHp, this.shownHp + this.maxHp / 60);
-    else if (this.mode !== 'wait') this.shownHp = this.hp;
-    if (this.mode === 'dying') {
-      if (this.mt % 9 === 1) {
-        world.emit('explode', this.x + world.rng() * this.w, this.y + world.rng() * this.h, { size: 1 });
-      }
-      if (this.mt === 130) {
-        this.dead = true;
-        world.emit('bossExplode', this.cx, this.cy);
-        world.bossGone(this);
-      }
-      return true;
-    }
-    return this.mode === 'wait' || this.mode === 'intro';
-  }
-
-  shockwaves(world) {
-    const y = this.arena.floor - 12;
-    const sp = 2.3 * world.diff.speed;
-    world.enemyShot('wave', this.cx - 14, y, -sp, 0);
-    world.enemyShot('wave', this.cx + 14, y, sp, 0);
-    world.emit('quake', this.cx, this.arena.floor);
-  }
-}
-
-/** 中ボス ガンテツ: 跳んで衝撃波 / 爆弾 / 突進 */
-export class MidBoss extends Boss {
+/** 荷揚げ係 ガンテツ: 跳んで衝撃波 / 爆弾 / 突進 */
+export class Gantetsu extends Boss {
   constructor(spawn, world) {
-    super(spawn, 44, 38, world.diff.midHp, 3, ARENA.mid);
-    this.name = 'ガンテツ';
+    super(spawn, world, 44, 38, 3);
+    this.hp = this.maxHp = Math.round(world.diff.bossHp * 0.6);
+    this.moves = ['stomp', 'bombs', 'charge'];
   }
 
-  update(world) {
-    if (this.common(world)) { this.fall(world); return; }
-    const p = world.player;
-    if (this.mode === 'idle') {
-      this.vx = 0;
-      this.fall(world);
-      this.facePlayer(world);
-      if (this.mt > world.diff.bossRest) this.pick(world, ['stomp', 'bombs', 'charge']);
-    } else if (this.mode === 'stomp') {
+  act(world, p) {
+    if (this.mode === 'stomp') {
       if (this.mt === 22) {
         this.vy = -6;
         this.grounded = false;
@@ -120,29 +46,17 @@ export class MidBoss extends Boss {
 }
 
 /** 塔の管理者 ノクス: 突進 / 電撃球 / 落雷 / 急降下。体力が半分を切ると激しくなる */
-export class FinalBoss extends Boss {
+export class Nox extends Boss {
   constructor(spawn, world) {
-    super(spawn, 20, 36, world.diff.bossHp, 4, ARENA.boss);
-    this.name = 'ノクス';
+    super(spawn, world, 20, 36, 4);
+    this.hp = this.maxHp = Math.round(world.diff.bossHp * 1.15);
+    this.moves = ['dash', 'orbs', 'bolts', 'dive'];
   }
 
-  get rage() { return this.hp <= this.maxHp / 2; }
-
-  update(world) {
-    if (this.common(world)) { this.fall(world); return; }
-    const p = world.player;
+  act(world, p) {
     const { x0, x1, floor } = this.arena;
-    const rage = this.rage;
-    if (rage && !this.raged) {
-      this.raged = true;
-      world.emit('rage', this.cx, this.cy);
-    }
-    if (this.mode === 'idle') {
-      this.vx = 0;
-      this.fall(world);
-      this.facePlayer(world);
-      if (this.mt > world.diff.bossRest * (rage ? 0.75 : 1)) this.pick(world, ['dash', 'orbs', 'bolts', 'dive']);
-    } else if (this.mode === 'dash') {
+    const { rage } = this;
+    if (this.mode === 'dash') {
       this.fall(world);
       if (this.mt === 1) {
         this.facePlayer(world);
@@ -210,7 +124,5 @@ export class FinalBoss extends Boss {
         }
       }
     }
-    this.x = Math.max(x0, Math.min(x1 - this.w, this.x));
   }
 }
-
